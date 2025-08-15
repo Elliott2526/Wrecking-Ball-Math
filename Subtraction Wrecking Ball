@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wrecking Ball Math</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Press Start 2P', cursive;
+            background-color: #87CEEB; /* Sky Blue */
+            color: #000000;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .game-container {
+            border: 4px solid #4A3F35;
+            border-radius: 15px;
+            background: #D2B48C; /* Tan */
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.5);
+            position: relative;
+            width: 95vw;
+            max-width: 800px;
+            height: 90vh;
+            max-height: 600px;
+            display: flex;
+            flex-direction: column;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            flex-grow: 1;
+            border-bottom: 4px solid #4A3F35;
+        }
+        #ui-container {
+            padding: 20px;
+            background-color: #A0522D; /* Sienna */
+            border-radius: 0 0 10px 10px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        #problem-container {
+            font-family: 'VT323', monospace;
+            font-size: 4rem;
+            line-height: 1;
+            text-align: right;
+            position: relative;
+            color: white;
+        }
+        #problem-container .number {
+            letter-spacing: 0.1em;
+        }
+        #problem-container .operator {
+            position: absolute;
+            left: -50px;
+            bottom: 55px;
+        }
+        #answer-line {
+            border-top: 4px solid white;
+            margin-top: 10px;
+            margin-bottom: 10px;
+        }
+        #answer-inputs {
+            display: flex;
+            justify-content: flex-end;
+        }
+        .answer-box {
+            width: 60px;
+            height: 80px;
+            font-size: 4rem;
+            text-align: center;
+            background-color: #D2B48C;
+            border: 2px solid #4A3F35;
+            color: black;
+            border-radius: 5px;
+            margin-left: 10px;
+        }
+        #check-button {
+            margin-left: 30px;
+            padding: 20px 30px;
+            font-size: 1.5rem;
+            background-color: #FFC107; /* Amber */
+            border: 3px solid #4A3F35;
+            border-radius: 10px;
+            cursor: pointer;
+            box-shadow: 0 5px 0 #A0522D;
+        }
+        #check-button:active {
+            transform: translateY(5px);
+            box-shadow: none;
+        }
+        #score-display {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            padding: 10px;
+            background-color: rgba(0,0,0,0.5);
+            color: white;
+            border-radius: 5px;
+        }
+        .start-screen, .game-over-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0, 0, 0, 0.8); color: white;
+            display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; z-index: 10;
+        }
+        .start-screen h1, .game-over-screen h1 { font-size: 2.5rem; color: #FFC107; }
+        .start-button, .restart-button { padding: 15px 30px; font-size: 1.5rem; background-color: #FFC107; color: black; border-radius: 10px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <div id="game-container" class="game-container">
+        <canvas id="game-canvas"></canvas>
+        
+        <div id="start-screen" class="start-screen">
+            <h1>Wrecking Ball Math</h1>
+            <p style="margin: 20px;">Solve the subtraction problems to demolish the building!</p>
+            <button id="start-button" class="start-button">Start</button>
+        </div>
+
+        <div id="game-over-screen" class="game-over-screen" style="display: none;">
+            <h1>Building Demolished!</h1>
+            <p id="final-score" style="margin: 20px;">You did it!</p>
+            <button id="restart-button" class="restart-button">Build Another</button>
+        </div>
+
+        <div id="score-display">Score: 0</div>
+        
+        <div id="ui-container">
+            <div id="problem-container">
+                <div id="num1" class="number">000</div>
+                <div>
+                    <span class="operator">-</span>
+                    <span id="num2" class="number">000</span>
+                </div>
+                <div id="answer-line"></div>
+                <div id="answer-inputs"></div>
+            </div>
+            <button id="check-button">Check</button>
+        </div>
+    </div>
+
+    <script>
+        // DOM Elements
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        const scoreDisplay = document.getElementById('score-display');
+        const num1Display = document.getElementById('num1');
+        const num2Display = document.getElementById('num2');
+        const answerInputsContainer = document.getElementById('answer-inputs');
+        const checkButton = document.getElementById('check-button');
+        const startScreen = document.getElementById('start-screen');
+        const gameOverScreen = document.getElementById('game-over-screen');
+        const startButton = document.getElementById('start-button');
+        const restartButton = document.getElementById('restart-button');
+
+        // Game State
+        let score = 0;
+        let currentAnswer = '';
+        let level = 2; // Start with 2-digit numbers
+        let isGameRunning = false;
+        let buildingBlocks = [];
+
+        // --- Canvas and Drawing ---
+        function resizeCanvas() {
+            canvas.width = canvas.clientWidth;
+            canvas.height = canvas.clientHeight;
+        }
+        window.addEventListener('resize', () => {
+            resizeCanvas();
+            drawBuilding();
+        });
+
+        class Block {
+            constructor(x, y, width, height, color) {
+                this.x = x;
+                this.y = y;
+                this.width = width;
+                this.height = height;
+                this.color = color;
+                this.isDestroyed = false;
+            }
+            draw() {
+                if (!this.isDestroyed) {
+                    ctx.fillStyle = this.color;
+                    ctx.fillRect(this.x, this.y, this.width, this.height);
+                    ctx.strokeStyle = '#4A3F35';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(this.x, this.y, this.width, this.height);
+                }
+            }
+        }
+
+        function createBuilding() {
+            buildingBlocks = [];
+            const blockHeight = 30;
+            const rows = Math.floor(canvas.height / blockHeight);
+            for (let r = 0; r < rows; r++) {
+                const numBlocks = Math.floor(Math.random() * 3) + 4;
+                const blockWidth = canvas.width / numBlocks;
+                for (let c = 0; c < numBlocks; c++) {
+                    const color = `hsl(30, 50%, ${Math.random() * 20 + 60}%)`;
+                    buildingBlocks.push(new Block(c * blockWidth, canvas.height - (r + 1) * blockHeight, blockWidth, blockHeight, color));
+                }
+            }
+        }
+
+        function drawBuilding() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            buildingBlocks.forEach(block => block.draw());
+        }
+        
+        function destroyBlock() {
+            const undestroyedBlocks = buildingBlocks.filter(b => !b.isDestroyed);
+            if (undestroyedBlocks.length > 0) {
+                const blockToDestroy = undestroyedBlocks[Math.floor(Math.random() * undestroyedBlocks.length)];
+                blockToDestroy.isDestroyed = true;
+                drawBuilding();
+                if (buildingBlocks.every(b => b.isDestroyed)) {
+                    gameOver();
+                }
+            }
+        }
+
+        // --- Game Logic ---
+        function generateProblem() {
+            let num1, num2;
+            let requiresRegrouping = false;
+            
+            do {
+                requiresRegrouping = false;
+                const min = Math.pow(10, level - 1);
+                const max = Math.pow(10, level) - 1;
+                num1 = Math.floor(Math.random() * (max - min + 1)) + min;
+                num2 = Math.floor(Math.random() * (num1 - min)) + min;
+
+                let temp1 = num1;
+                let temp2 = num2;
+
+                for (let i = 0; i < level; i++) {
+                    if (temp1 % 10 < temp2 % 10) {
+                        requiresRegrouping = true;
+                        break;
+                    }
+                    temp1 = Math.floor(temp1 / 10);
+                    temp2 = Math.floor(temp2 / 10);
+                }
+            } while (!requiresRegrouping);
+
+            currentAnswer = (num1 - num2).toString();
+            num1Display.textContent = num1.toString();
+            num2Display.textContent = num2.toString();
+
+            // Create answer boxes
+            answerInputsContainer.innerHTML = '';
+            for (let i = 0; i < currentAnswer.length; i++) {
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.maxLength = 1;
+                input.className = 'answer-box';
+                input.id = `answer-${i}`;
+                answerInputsContainer.appendChild(input);
+            }
+        }
+
+        function checkAnswer() {
+            let userAnswer = '';
+            const inputs = answerInputsContainer.querySelectorAll('.answer-box');
+            inputs.forEach(input => {
+                userAnswer += input.value;
+            });
+
+            if (userAnswer === currentAnswer) {
+                score += 10;
+                scoreDisplay.textContent = `Score: ${score}`;
+                destroyBlock();
+                if(isGameRunning) generateProblem();
+            } else {
+                // Shake effect for wrong answer
+                gameContainer.animate([
+                    { transform: 'translateX(0px)' },
+                    { transform: 'translateX(-10px)' },
+                    { transform: 'translateX(10px)' },
+                    { transform: 'translateX(0px)' }
+                ], { duration: 300, iterations: 1 });
+            }
+        }
+        
+        function gameOver() {
+            isGameRunning = false;
+            gameOverScreen.style.display = 'flex';
+        }
+
+        function startGame() {
+            score = 0;
+            level = 2; // Start with 2 digits
+            isGameRunning = true;
+            scoreDisplay.textContent = `Score: ${score}`;
+            startScreen.style.display = 'none';
+            gameOverScreen.style.display = 'none';
+            
+            resizeCanvas();
+            createBuilding();
+            drawBuilding();
+            generateProblem();
+        }
+
+        // Event Listeners
+        checkButton.addEventListener('click', checkAnswer);
+        startButton.addEventListener('click', startGame);
+        restartButton.addEventListener('click', startGame);
+
+    </script>
+</body>
+</html>
